@@ -250,8 +250,9 @@ See `scheme'."))
     (declare (ignore beyond-viewport-p max-width max-height quality))
     nil)
   (:documentation "Return JPEG bytes of BUFFER's page, or NIL.
-BEYOND-VIEWPORT-P is the whole document, scaled to fit MAX-WIDTH and
-MAX-HEIGHT. Otherwise the image is the visible page."))
+Without BEYOND-VIEWPORT-P the image is a copy of the composited frame.
+BEYOND-VIEWPORT-P paints the whole document offscreen, scaled to fit
+MAX-WIDTH and MAX-HEIGHT. The live view is not resized."))
 
 (export-always 'update-visible-snapshot)
 (-> update-visible-snapshot (web-buffer &key (:quality integer)) t)
@@ -270,7 +271,8 @@ Return the bytes, or NIL when the renderer has no snapshot."
     t)
 (defun update-document-snapshot (buffer &key (max-width 480) (max-height 4096) (quality 55))
   "Store a JPEG of BUFFER's whole document in `document-snapshot'.
-The image is scaled to fit MAX-WIDTH and MAX-HEIGHT. Return the bytes, or NIL."
+The image is scaled to fit MAX-WIDTH and MAX-HEIGHT. The document is painted
+offscreen, so the live view stays as it is. Return the bytes, or NIL."
   (when (and (web-buffer-p buffer) (not (dead-buffer-p buffer)))
     (let ((bytes (ffi-buffer-capture-snapshot buffer
                                                :beyond-viewport-p t
@@ -280,15 +282,23 @@ The image is scaled to fit MAX-WIDTH and MAX-HEIGHT. Return the bytes, or NIL."
       (when (and (vectorp bytes) (plusp (length bytes)))
         (setf (document-snapshot buffer) bytes)))))
 
+(defmethod on-signal-load-started :after ((buffer web-buffer) url)
+  "Drop the previous whole-document picture so the next capture is this page."
+  (declare (ignore url))
+  (setf (document-snapshot buffer) nil))
+
 (defmethod on-signal-load-finished :after ((buffer web-buffer) url title)
-  "Capture the visible page and the whole document once the load has settled."
+  "Copy the composited frame once the load has settled.
+The copy does not resize the view. A whole-document picture is painted when a
+minimap asks for one."
   (declare (ignore title))
-  (unless (or (null url) (equal (quri:uri-scheme url) "about"))
+  (unless (or (null url)
+              (panel-buffer-p buffer)
+              (equal (quri:uri-scheme url) "about"))
     (run-thread "buffer-snapshots"
       (sleep 0.25)
       (unless (dead-buffer-p buffer)
-        (update-visible-snapshot buffer)
-        (update-document-snapshot buffer)))))
+        (update-visible-snapshot buffer)))))
 
 (defmethod ffi-window-set-buffer :before ((window window) (buffer buffer) &key &allow-other-keys)
   "Keep a JPEG of the page the window is leaving."
