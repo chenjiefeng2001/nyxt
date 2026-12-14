@@ -15,7 +15,7 @@ Important pieces of functionality are:
 - QR code generation.
 - Page source.
 - Buffer content summarization.
-- Heading navigation.
+- Heading navigation, including an outline panel of the current page.
 - Frame selection."
   ((visible-in-status-p nil)
    (keyscheme-map
