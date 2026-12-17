@@ -44,6 +44,17 @@
     (assert-true (member "buffer" (funcall words 2) :test #'string=))
     (assert-false (member "buffer" (funcall words 1) :test #'string=))))
 
+(define-test nearest-heading-is-the-closest ()
+  (let ((headings (mapcar (lambda (pos)
+                            (make-instance 'nyxt/mode/document::heading
+                                           :scroll-position pos))
+                          '(0 100 500 900))))
+    (assert-eq (second headings)
+               (nyxt/mode/document::nearest-heading headings 120))
+    (assert-eq (third headings)
+               (nyxt/mode/document::nearest-heading headings 310))
+    (assert-false (nyxt/mode/document::nearest-heading nil 100))))
+
 (define-test toggle-document-mode ()
   (let ((buffer (make-instance 'modable-buffer)))
     (assert-true (enable-modes* 'nyxt/mode/document:document-mode buffer))
