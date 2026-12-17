@@ -346,6 +346,18 @@ The CEF request decider has no buffer identity, so this is global
       (setf (cef:launch-options interface)
             (append (cef:launch-options interface)
                     '("--ozone-platform=x11"))))
+    ;; WSLg's GPU stack intermittently fails to start Chromium's GPU
+    ;; process, which is fatal because SwiftShader fallback is disabled
+    ;; below ("GPU process isn't usable. Goodbye."). Disable the GPU
+    ;; deterministically there instead of racing with it.
+    (when (and (or (uiop:getenv "WSL_DISTRO_NAME")
+                   (uiop:directory-exists-p #p"/mnt/wslg/"))
+               (not (some (lambda (option)
+                            (and (stringp option)
+                                 (search "--disable-gpu" option)))
+                          (cef:launch-options interface))))
+      (setf (cef:launch-options interface)
+            (append (cef:launch-options interface) (list "--disable-gpu"))))
     ;; Without this, a Chrome-style window is listed as Chromium.
     (unless (some (lambda (option)
                     (and (stringp option) (search "--class=" option)))
