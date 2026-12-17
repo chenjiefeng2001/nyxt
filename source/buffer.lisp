@@ -904,14 +904,10 @@ In case the page changed more than `document-model-delta-threshold', runs
       (ps-labels :buffer buffer
         ((%count-dom-elements
           ()
-          (defvar dom-counter 0)
-          (defun count-dom-elements (node)
-            (incf dom-counter)
-            (dolist (child (ps:chain node children))
-              (count-dom-elements child))
-            dom-counter)
-          (setf dom-counter 0)
-          (count-dom-elements (nyxt/ps:qs document "html"))))
+          ;; Native count instead of a recursive JavaScript walk:
+          ;; getElementsByTagName("*") covers html and every descendant,
+          ;; like the old traversal, in browser-native time.
+          (ps:@ (ps:chain document (get-elements-by-tag-name "*")) length)))
         (if (dead-buffer-p buffer)
             (slot-value buffer 'document-model)
             (let ((value (slot-value buffer 'document-model))
